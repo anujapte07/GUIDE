@@ -1,0 +1,7 @@
+DFFs:     71
+LUTs:   1402
+CARRYs:    0
+BRAMs:     5
+IOBs:      9
+PLLs:      0
+GLBs:      5

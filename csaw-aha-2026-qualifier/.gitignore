@@ -1,0 +1,24 @@
+# Never commit secrets
+.env
+*.env
+secrets.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Simulation artifacts (regenerate, don't need in git history)
+*.vcd
+*.lxt
+*.fst
+work/
+sim_build/
+
+tb/_sim/
+
+
+submission.zip
+submission_staging/
+

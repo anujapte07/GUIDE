@@ -1,0 +1,66 @@
+scheme: "GNN4TJ"
+paper: "Yasaei, Chen, Yu, Al Faruque, Hardware Trojan Detection using Graph Neural Networks, IEEE TCAD 2022 (GNN4TJ, DATE 2021)"
+# BCSRP validation spec in the LockForge rubric format, adapted from a
+# logic-locking scheme to a GNN-based Trojan-detection paper.
+
+B_checks:
+  - id: B1
+    desc: "Verilog RTL is converted to a Data Flow Graph"
+    method: "pipeline_completion_check"
+    pass_if: "design_to_graph returns a non-empty graph for every design in the dataset"
+  - id: B2
+    desc: "Golden-reference-free detection: the model sees no Trojan-free twin of a test design"
+    method: "protocol_check"
+    pass_if: "evaluation is a design-level split; no reference circuit is supplied at inference"
+  - id: B3
+    desc: "Detects Trojans in UNSEEN designs with high recall"
+    method: "cross_validation_recall"
+    params: {folds: "@cv.folds", repeats: "@cv.repeats"}
+    pass_if: "pooled Trojan recall (true-positive rate) is high (paper reports ~97% at RTL)"
+  - id: B4
+    desc: "Learns from graph structure, not a hand-crafted feature"
+    method: "feature_check"
+    pass_if: "node feature is only the node TYPE (one-hot); no manual Trojan signature is used"
+
+C_requirements:
+  - key: "dfg_representation"
+    desc: "Signals/operations/constants/control nodes with data-flow edges (operands -> op -> dest)"
+  - key: "gnn_graph_classification"
+    desc: "GCN message passing + graph-level readout -> binary (Trojan / Trojan-free) classifier"
+  - key: "golden_reference_free"
+    desc: "No golden/trusted reference netlist used at train or test time"
+  - key: "generalisation_eval"
+    desc: "Report recall/precision/F1 on designs held out from training (k-fold CV + a single split)"
+
+S_components:
+  - key: "frontend_present"
+    check: "Pyverilog dataflow analysis drives DFG construction (gnn4tj/dfg.py)"
+  - key: "gcn_present"
+    check: "GCN propagation with D^-1/2(A+I)D^-1/2 normalisation (gnn4tj/model.py)"
+  - key: "readout_present"
+    check: "graph-level readout (max) producing one embedding per design"
+  - key: "metrics_present"
+    check: "accuracy / precision / recall / F1 with explicit confusion counts (gnn4tj/train.py)"
+
+R_criteria:
+  cmd: "python experiments/run_gnn4tj.py --kfold 5 --repeats 5 --epochs 60"
+  success_log_regex: "wrote results/results.json"
+
+P_penalties:
+  - key: "reference_leak"
+    severity: 3
+    trigger: "a Trojan-free version of a test design appears in training (defeats golden-reference-free claim)"
+  - key: "signature_feature"
+    severity: 3
+    trigger: "node/graph features encode a known Trojan signature instead of generic node type"
+  - key: "no_unseen_eval"
+    severity: 2
+    trigger: "accuracy reported only on training designs / no held-out split"
+  - key: "recall_not_reported"
+    severity: 1
+    trigger: "only accuracy reported, without Trojan recall (the paper's headline metric)"
+
+deviations:
+  - "Dataset is HW2VEC's toy TJ-RTL subset (9 Trojan-free + 14 Trojan-inserted TrustHub designs), not the paper's larger expanded set; the full expanded DFG dataset is on IEEE DataPort behind a login. The loader is dataset-agnostic (any TjFree/TjIn folder tree), so the full set or a private design set plugs in unchanged."
+  - "Verilog preprocessing (Icarus) is replaced by a pure-Python comment stripper because iverilog cannot be installed here (no apt package; flex/gperf unavailable to build it). Valid because the benchmarks use no `include/`define. For designs that do, install iverilog and skip the shim."
+  - "GCN + global-max readout reimplemented in plain PyTorch; TopK pooling from the reference config is omitted (readout is the load-bearing component for graph classification). Absolute percentages differ from the paper on this smaller subset; the qualitative claim -- high-recall, golden-reference-free detection of unseen HTs -- reproduces."

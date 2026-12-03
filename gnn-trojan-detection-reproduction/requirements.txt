@@ -1,0 +1,12 @@
+# GNN4TJ reproduction dependencies.
+#
+# The Verilog front end uses Pyverilog's dataflow analyzer. Pyverilog normally
+# calls Icarus Verilog (`iverilog`) only to strip comments / expand directives;
+# gnn4tj/preprocess.py replaces that step with a pure-Python comment stripper,
+# so NO iverilog install is required for this dataset (it has no `include/`define).
+#
+# The GNN is implemented in plain PyTorch (CPU is fine) -- no torch-geometric,
+# torch-scatter, or GPU needed.
+pyverilog>=1.3.0
+torch>=2.0
+numpy>=1.23
